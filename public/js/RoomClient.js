@@ -1090,16 +1090,16 @@ class RoomClient {
 
         ctx.textAlign = 'left';
         // 🟡 WATERMARK END
-        // 📸 Export
-        canvas.toBlob(
-            async (blob) => {
-                if (!blob) {
+        // 📸 Export (PNG, or JPEG when the PNG is too heavy)
+        const blob = await this.exportSnapshotBlob(canvas);
+        if (!blob) {
             console.error('Failed to create blob');
             return;
         }
 
         const roomName = this.room_id;
-        const fileName = roomName + '-' + getDataTimeString() + '-SNAPSHOT.png';
+        const ext = blob.type === 'image/jpeg' ? 'jpg' : 'png';
+        const fileName = roomName + '-' + getDataTimeString() + '-SNAPSHOT.' + ext;
 
         // 📦 Create multipart form
         const formData = new FormData();
@@ -1108,7 +1108,7 @@ class RoomClient {
         try {
             const response = await fetch('/api/v1/uploadToAzure', {
                 method: 'POST',
-                body: formData
+                body: formData,
             });
 
             if (!response.ok) {
@@ -1125,9 +1125,43 @@ class RoomClient {
         saveDataToFile(URL.createObjectURL(blob), fileName);
 
         console.log('📸 Snapshot captured:', blob);
-            },
-            'image/png'
-        );
+    }
+
+    canvasToBlob(canvas, type, quality) {
+        return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+    }
+
+    async exportSnapshotBlob(canvas) {
+        // Modern phone cameras can produce 20MB+ PNGs, keep uploads under 5MB
+        const MAX_BYTES = 5 * 1000 * 1000;
+
+        const png = await this.canvasToBlob(canvas, 'image/png');
+        if (!png || png.size <= MAX_BYTES) return png;
+
+        // 1️⃣ Same resolution, lower JPEG quality
+        for (const quality of [0.92, 0.85, 0.75, 0.65]) {
+            const jpeg = await this.canvasToBlob(canvas, 'image/jpeg', quality);
+            if (jpeg && jpeg.size <= MAX_BYTES) {
+                console.log(`📸 Snapshot compressed: PNG ${png.size} -> JPEG q${quality} ${jpeg.size} bytes`);
+                return jpeg;
+            }
+        }
+
+        // 2️⃣ Still too big: shrink the resolution step by step
+        let source = canvas;
+        let jpeg = null;
+        for (let i = 0; i < 6; i++) {
+            const scaled = document.createElement('canvas');
+            scaled.width = Math.round(source.width * 0.8);
+            scaled.height = Math.round(source.height * 0.8);
+            scaled.getContext('2d').drawImage(source, 0, 0, scaled.width, scaled.height);
+            source = scaled;
+
+            jpeg = await this.canvasToBlob(source, 'image/jpeg', 0.85);
+            if (jpeg && jpeg.size <= MAX_BYTES) break;
+        }
+        console.log(`📸 Snapshot compressed: PNG ${png.size} -> JPEG ${source.width}x${source.height} ${jpeg?.size} bytes`);
+        return jpeg || png;
     }
 
     // ####################################################
