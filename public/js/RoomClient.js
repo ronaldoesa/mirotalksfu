@@ -463,6 +463,10 @@ class RoomClient {
                     console.log('00-WARNING ----> You are Banned from the Room!');
                     return this.isBanned();
                 }
+                if (room === 'isFull') {
+                    console.log('00-WARNING ----> Room is Full!');
+                    return this.roomIsFull();
+                }
                 // ##########################################
                 this.peers = new Map(JSON.parse(room.peers));
                 // ##########################################
@@ -7645,6 +7649,25 @@ class RoomClient {
             imageUrl: image.forbidden,
             title: 'Banned',
             text: 'You are banned from this room!',
+            confirmButtonText: `Ok`,
+            showClass: { popup: 'animate__animated animate__fadeInDown' },
+            hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+        }).then(() => {
+            this.exit();
+        });
+    }
+
+    roomIsFull() {
+        this.sound('alert');
+        Swal.fire({
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showDenyButton: false,
+            showConfirmButton: true,
+            background: swalBackground,
+            imageUrl: image.forbidden,
+            title: 'Ruangan Penuh',
+            text: 'Ruangan ini sudah mencapai batas maksimal peserta.',
             confirmButtonText: `Ok`,
             showClass: { popup: 'animate__animated animate__fadeInDown' },
             hideClass: { popup: 'animate__animated animate__fadeOutUp' },

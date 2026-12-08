@@ -266,6 +266,9 @@ module.exports = {
         ],
         join_first: true, // Set to true for traditional behavior, false to prioritize presenters
     },
+    room: {
+        maxPeers: 2, // Max participants per room, extra joiners are rejected (0 = unlimited)
+    },
     chatGPT: {
         /*
         ChatGPT

@@ -1523,6 +1523,18 @@ function startServer() {
                 return cb('isBanned');
             }
 
+            // check if room is full...
+            const maxPeers = config.room?.maxPeers || 0;
+            if (maxPeers > 0 && room.getPeersCount() >= maxPeers) {
+                log.info('[Join] - room is full!', {
+                    room_id: data.room_id,
+                    peers_count: room.getPeersCount(),
+                    max_peers: maxPeers,
+                    peer: { name: peer_name, uuid: peer_uuid },
+                });
+                return cb('isFull');
+            }
+
             room.addPeer(new Peer(socket.id, data));
 
             const activeRooms = getActiveRooms();
